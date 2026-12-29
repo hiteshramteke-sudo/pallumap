@@ -20,8 +20,12 @@ export default function Sidebar({
   onScopeChange,
   showStates,
   onToggleStates,
+  showDistricts,
+  onToggleDistricts,
   showRivers,
   onToggleRivers,
+  showCities,
+  onToggleCities,
   selectedCategories,
   onToggleCategory,
   onSetCategories,
@@ -145,7 +149,7 @@ export default function Sidebar({
           {/* Geographic Overlays */}
           <div>
             <div className="section-title">
-              <span>Boundaries & Rivers</span>
+              <span>Boundaries, Rivers & Cities</span>
             </div>
             <div className="filter-list">
               <label className={`filter-item ${showStates ? 'checked' : ''}`}>
@@ -162,6 +166,20 @@ export default function Sidebar({
                   <span>India State & UT Boundaries</span>
                 </span>
               </label>
+              <label className={`filter-item ${showDistricts ? 'checked' : ''}`}>
+                <span className="filter-left">
+                  <input
+                    type="checkbox"
+                    checked={showDistricts}
+                    onChange={onToggleDistricts}
+                  />
+                  <span
+                    className="quick-chip-dot"
+                    style={{ background: '#6366f1', width: 12, height: 12 }}
+                  />
+                  <span>Maharashtra Districts & Names</span>
+                </span>
+              </label>
               <label className={`filter-item ${showRivers ? 'checked' : ''}`}>
                 <span className="filter-left">
                   <input
@@ -174,6 +192,20 @@ export default function Sidebar({
                     style={{ background: '#0284c7', width: 12, height: 12 }}
                   />
                   <span>Major Rivers</span>
+                </span>
+              </label>
+              <label className={`filter-item ${showCities ? 'checked' : ''}`}>
+                <span className="filter-left">
+                  <input
+                    type="checkbox"
+                    checked={showCities}
+                    onChange={onToggleCities}
+                  />
+                  <span
+                    className="quick-chip-dot"
+                    style={{ background: '#0f172a', width: 12, height: 12 }}
+                  />
+                  <span>Major Cities</span>
                 </span>
               </label>
             </div>

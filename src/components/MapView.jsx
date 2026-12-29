@@ -6,6 +6,8 @@ import { getCategorySvgString } from '../data/categoryIcons';
 import indiaOuter from '../data/indiaOuter.json';
 import indiaStates from '../data/indiaStates.json';
 import indiaRivers from '../data/indiaRivers.json';
+import maharashtraDistricts from '../data/maharashtraDistricts.json';
+import { MAJOR_CITIES } from '../data/citiesData';
 
 function formatMapLabel(name) {
   return name
@@ -26,7 +28,9 @@ export default function MapView({
   scope,
   recenterSignal,
   showStates,
+  showDistricts,
   showRivers,
+  showCities,
   showLabels,
   selectedFeature,
   onSelectFeature,
@@ -39,7 +43,10 @@ export default function MapView({
   const tileLayerRef = useRef(null);
   const outerLayerRef = useRef(null);
   const statesLayerRef = useRef(null);
+  const districtsLayerRef = useRef(null);
+  const districtLabelsLayerRef = useRef(null);
   const riversLayerRef = useRef(null);
+  const citiesLayerRef = useRef(null);
   const markersLayerRef = useRef(null);
   const [zoom, setZoom] = useState(5);
 
@@ -91,6 +98,26 @@ export default function MapView({
         }
       },
     });
+    const districtsLayer = L.geoJSON(maharashtraDistricts, {
+      style: {
+        color: '#6366f1',
+        weight: 1.0,
+        opacity: 0.52,
+        dashArray: '3, 3',
+        fillColor: '#6366f1',
+        fillOpacity: 0.015,
+      },
+      onEachFeature: (feature, layer) => {
+        if (feature.properties?.name) {
+          layer.bindTooltip(`District: ${feature.properties.name}`, {
+            sticky: true,
+            direction: 'center',
+            className: 'geo-tooltip',
+          });
+        }
+      },
+    });
+    const districtLabelsLayer = L.layerGroup();
     const riversLayer = L.geoJSON(indiaRivers, {
       style: {
         color: '#0284c7',
@@ -107,12 +134,16 @@ export default function MapView({
         }
       },
     });
+    const citiesLayer = L.layerGroup().addTo(map);
     const markersLayer = L.layerGroup().addTo(map);
 
     mapRef.current = map;
     outerLayerRef.current = outerLayer;
     statesLayerRef.current = statesLayer;
+    districtsLayerRef.current = districtsLayer;
+    districtLabelsLayerRef.current = districtLabelsLayer;
     riversLayerRef.current = riversLayer;
+    citiesLayerRef.current = citiesLayer;
     markersLayerRef.current = markersLayer;
     if (onMapReady) onMapReady(map);
 
@@ -184,6 +215,80 @@ export default function MapView({
       map.removeLayer(riversLayer);
     }
   }, [showRivers]);
+
+  // Toggle Maharashtra District Borders & zoom-aware District Names
+  useEffect(() => {
+    const map = mapRef.current;
+    const districtsLayer = districtsLayerRef.current;
+    const labelsLayer = districtLabelsLayerRef.current;
+    if (!map || !districtsLayer || !labelsLayer) return;
+
+    if (showDistricts) {
+      if (!map.hasLayer(districtsLayer)) districtsLayer.addTo(map);
+      labelsLayer.clearLayers();
+
+      // Show district name watermarks only when zoomed in (zoom >= 7) & not in Quiz Mode
+      if (!quizMode && zoom >= 7) {
+        districtsLayer.eachLayer((layer) => {
+          const name = layer.feature?.properties?.name;
+          if (!name || !layer.getBounds) return;
+          const center = layer.getBounds().getCenter();
+          L.marker(center, {
+            interactive: false,
+            icon: L.divIcon({
+              className: 'district-name-label',
+              html: `<span>${name}</span>`,
+              iconSize: [0, 0],
+            }),
+          }).addTo(labelsLayer);
+        });
+        if (!map.hasLayer(labelsLayer)) labelsLayer.addTo(map);
+      } else if (map.hasLayer(labelsLayer)) {
+        map.removeLayer(labelsLayer);
+      }
+    } else {
+      if (map.hasLayer(districtsLayer)) map.removeLayer(districtsLayer);
+      if (map.hasLayer(labelsLayer)) map.removeLayer(labelsLayer);
+    }
+  }, [showDistricts, zoom, quizMode]);
+
+  // Render Major Cities (zoom-aware, distinct from thematic pins)
+  useEffect(() => {
+    const layer = citiesLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    if (!showCities || quizMode) return;
+
+    const scopedCities = MAJOR_CITIES.filter((c) =>
+      scope === 'maharashtra' ? c.scope === 'maharashtra' : c.scope === 'india'
+    );
+
+    scopedCities.forEach((city) => {
+      // Progressive zoom reveal like Google Maps
+      const minZoom = city.tier === 1 ? 4 : city.tier === 2 ? 6 : 7;
+      if (zoom < minZoom) return;
+
+      const showCityLabel =
+        (city.tier === 1 && zoom >= 5) ||
+        (city.tier === 2 && zoom >= 6) ||
+        (city.tier === 3 && zoom >= 7);
+
+      const dotClass = city.tier === 1 ? 'city-dot tier-1' : 'city-dot';
+      const icon = L.divIcon({
+        className: 'city-marker-wrap',
+        html: `<span class="${dotClass}"></span>${
+          showCityLabel ? `<span class="city-name">${city.name}</span>` : ''
+        }`,
+        iconSize: [0, 0],
+      });
+
+      L.marker([city.lat, city.lng], {
+        icon,
+        interactive: false,
+        zIndexOffset: -200,
+      }).addTo(layer);
+    });
+  }, [showCities, scope, zoom, quizMode]);
 
   // Adjust view when scope changes or Recenter is tapped
   useEffect(() => {

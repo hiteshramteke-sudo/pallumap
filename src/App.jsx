@@ -52,7 +52,9 @@ export default function App() {
   const [scope, setScope] = useState('india');
   const [recenterSignal, setRecenterSignal] = useState(0);
   const [showStates, setShowStates] = useState(true);
+  const [showDistricts, setShowDistricts] = useState(true);
   const [showRivers, setShowRivers] = useState(true);
+  const [showCities, setShowCities] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
   const [selectedCategories, setSelectedCategories] = useState(() =>
     CATEGORIES.map((c) => c.id)
@@ -277,8 +279,12 @@ export default function App() {
         onScopeChange={setScope}
         showStates={showStates}
         onToggleStates={() => setShowStates((s) => !s)}
+        showDistricts={showDistricts}
+        onToggleDistricts={() => setShowDistricts((d) => !d)}
         showRivers={showRivers}
         onToggleRivers={() => setShowRivers((r) => !r)}
+        showCities={showCities}
+        onToggleCities={() => setShowCities((c) => !c)}
         selectedCategories={selectedCategories}
         onToggleCategory={handleToggleCategory}
         onSetCategories={setSelectedCategories}
@@ -407,10 +413,22 @@ export default function App() {
                   States
                 </button>
                 <button
+                  className={`quick-chip ${showDistricts ? 'active' : ''}`}
+                  onClick={() => setShowDistricts((d) => !d)}
+                >
+                  Districts
+                </button>
+                <button
                   className={`quick-chip ${showRivers ? 'active' : ''}`}
                   onClick={() => setShowRivers((r) => !r)}
                 >
                   Rivers
+                </button>
+                <button
+                  className={`quick-chip ${showCities ? 'active' : ''}`}
+                  onClick={() => setShowCities((c) => !c)}
+                >
+                  Cities
                 </button>
                 <button
                   className={`quick-chip ${showLabels ? 'active' : ''}`}
@@ -464,7 +482,9 @@ export default function App() {
           scope={scope}
           recenterSignal={recenterSignal}
           showStates={showStates}
+          showDistricts={showDistricts}
           showRivers={showRivers}
+          showCities={showCities}
           showLabels={showLabels}
           selectedFeature={selectedFeature}
           onSelectFeature={handleSelectFeature}
