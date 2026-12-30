@@ -27,6 +27,73 @@ function formatMapLabel(name) {
     .trim();
 }
 
+// Visual interior label points for Indian States & UTs (prevents L-shaped bbox drift)
+const STATE_LABEL_POINTS = {
+  'Jammu and Kashmir': [33.7, 75.2],
+  Ladakh: [34.2, 77.6],
+  'Himachal Pradesh': [31.9, 77.2],
+  Punjab: [31.0, 75.4],
+  Uttarakhand: [30.1, 79.2],
+  Haryana: [29.2, 76.1],
+  Delhi: [28.65, 77.2],
+  Rajasthan: [26.8, 73.8],
+  'Uttar Pradesh': [27.1, 80.6],
+  Bihar: [25.7, 85.8],
+  Sikkim: [27.55, 88.5],
+  'Arunachal Pradesh': [28.1, 94.7],
+  Nagaland: [26.1, 94.5],
+  Manipur: [24.7, 93.9],
+  Mizoram: [23.3, 92.8],
+  Tripura: [23.8, 91.7],
+  Meghalaya: [25.55, 91.3],
+  Assam: [26.2, 92.8],
+  'West Bengal': [23.2, 87.8],
+  Jharkhand: [23.6, 85.4],
+  Odisha: [20.5, 84.4],
+  Chhattisgarh: [21.3, 82.0],
+  'Madhya Pradesh': [23.5, 78.4],
+  Gujarat: [22.6, 71.6],
+  Maharashtra: [19.4, 76.0],
+  Goa: [15.4, 74.0],
+  Karnataka: [14.7, 75.9],
+  Telangana: [17.9, 79.1],
+  'Andhra Pradesh': [15.8, 79.6],
+  Kerala: [10.4, 76.4],
+  'Tamil Nadu': [11.1, 78.5],
+  Chandigarh: [30.73, 76.78],
+  Puducherry: [11.94, 79.81],
+  Lakshadweep: [10.57, 72.64],
+  'Andaman and Nicobar': [11.7, 92.75],
+  'Dadra and Nagar Haveli and Daman and Diu': [20.25, 73.0],
+};
+
+// Concise labels for low zoom levels on mobile screens
+const STATE_SHORT_NAMES = {
+  'Jammu and Kashmir': 'J&K',
+  'Himachal Pradesh': 'HP',
+  Uttarakhand: 'UK',
+  'Uttar Pradesh': 'UP',
+  'Madhya Pradesh': 'MP',
+  'West Bengal': 'W. Bengal',
+  'Andhra Pradesh': 'Andhra',
+  'Tamil Nadu': 'Tamil Nadu',
+  'Arunachal Pradesh': 'Arunachal',
+  'Andaman and Nicobar': 'A&N',
+  'Dadra and Nagar Haveli and Daman and Diu': 'DNHDD',
+};
+
+// Tiny UTs hidden below zoom 6 to avoid overlapping neighbouring state names on mobile
+const TINY_UTS = new Set([
+  'Chandigarh',
+  'Delhi',
+  'Puducherry',
+  'Lakshadweep',
+  'Andaman and Nicobar',
+  'Dadra and Nagar Haveli and Daman and Diu',
+  'Goa',
+  'Sikkim',
+]);
+
 export default function MapView({
   features,
   selectedCategory,
@@ -48,6 +115,7 @@ export default function MapView({
   const tileLayerRef = useRef(null);
   const outerLayerRef = useRef(null);
   const statesLayerRef = useRef(null);
+  const stateLabelsLayerRef = useRef(null);
   const districtsLayerRef = useRef(null);
   const districtLabelsLayerRef = useRef(null);
   const povertyChoroplethRef = useRef(null);
@@ -129,6 +197,7 @@ export default function MapView({
       },
     }).addTo(map);
     const districtLabelsLayer = L.layerGroup();
+    const stateLabelsLayer = L.layerGroup();
     const povertyLabelsLayer = L.layerGroup();
     const riversLayer = L.geoJSON(indiaRivers, {
       style: {
@@ -152,6 +221,7 @@ export default function MapView({
     mapRef.current = map;
     outerLayerRef.current = outerLayer;
     statesLayerRef.current = statesLayer;
+    stateLabelsLayerRef.current = stateLabelsLayer;
     districtsLayerRef.current = districtsLayer;
     districtLabelsLayerRef.current = districtLabelsLayer;
     povertyLabelsRef.current = povertyLabelsLayer;
@@ -228,17 +298,55 @@ export default function MapView({
     }
   }, [baseMapId, isPovertyChoropleth, isPovertyMh]);
 
-  // Toggle State Boundaries & Rivers overlays
+  // Toggle State Boundaries & State Name Watermarks (visible on mobile too)
   useEffect(() => {
     const map = mapRef.current;
     const statesLayer = statesLayerRef.current;
-    if (!map || !statesLayer) return;
+    const labelsLayer = stateLabelsLayerRef.current;
+    if (!map || !statesLayer || !labelsLayer) return;
+
     if (showStates) {
       if (!map.hasLayer(statesLayer)) statesLayer.addTo(map);
     } else if (map.hasLayer(statesLayer)) {
       map.removeLayer(statesLayer);
     }
-  }, [showStates]);
+
+    labelsLayer.clearLayers();
+    const shouldShowStateNames =
+      showStates &&
+      !quizMode &&
+      !isPovertyChoropleth &&
+      scope !== 'maharashtra' &&
+      scope !== 'world' &&
+      zoom >= 4;
+
+    if (shouldShowStateNames) {
+      statesLayer.eachLayer((layer) => {
+        const name = layer.feature?.properties?.name;
+        if (!name) return;
+        if (zoom <= 5 && TINY_UTS.has(name)) return;
+        const point = STATE_LABEL_POINTS[name];
+        const center = point
+          ? L.latLng(point[0], point[1])
+          : layer.getBounds?.().getCenter();
+        if (!center) return;
+        const displayName = zoom <= 5 ? STATE_SHORT_NAMES[name] || name : name;
+
+        L.marker(center, {
+          interactive: false,
+          zIndexOffset: -300,
+          icon: L.divIcon({
+            className: `state-name-label ${zoom <= 4 ? 'compact' : ''}`,
+            html: `<span>${displayName}</span>`,
+            iconSize: [0, 0],
+          }),
+        }).addTo(labelsLayer);
+      });
+      if (!map.hasLayer(labelsLayer)) labelsLayer.addTo(map);
+    } else if (map.hasLayer(labelsLayer)) {
+      map.removeLayer(labelsLayer);
+    }
+  }, [showStates, quizMode, isPovertyChoropleth, scope, zoom]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -261,9 +369,9 @@ export default function MapView({
     if (!map.hasLayer(districtsLayer)) districtsLayer.addTo(map);
     labelsLayer.clearLayers();
 
-    // Show district name watermarks only when zoomed in (zoom >= 7), not in Quiz Mode,
-    // and not during MH Poverty heatmap (which renders its own district + % labels)
-    if (!quizMode && !isPovertyMh && zoom >= 7) {
+    // Show district name watermarks when zoomed into Maharashtra (zoom >= 6 on mobile),
+    // not in Quiz Mode, and not during MH Poverty heatmap (which renders its own district + % labels)
+    if (!quizMode && !isPovertyMh && zoom >= 6) {
       districtsLayer.eachLayer((layer) => {
         const name = layer.feature?.properties?.name;
         if (!name || !layer.getBounds) return;
@@ -271,7 +379,7 @@ export default function MapView({
         L.marker(center, {
           interactive: false,
           icon: L.divIcon({
-            className: 'district-name-label',
+            className: `district-name-label ${zoom === 6 ? 'compact' : ''}`,
             html: `<span>${name}</span>`,
             iconSize: [0, 0],
           }),
@@ -352,23 +460,43 @@ export default function MapView({
       riversLayerRef.current.bringToFront();
     }
 
-    // Zoom-aware % labels directly on shaded regions
+    // Zoom-aware State/District Name + % labels directly on shaded Poverty regions
     if (!quizMode && showLabels) {
-      const showPctLabels = isPovertyMh ? zoom >= 7 : zoom >= 5;
+      const showPctLabels = isPovertyMh ? zoom >= 6 : zoom >= 4;
       if (showPctLabels) {
         choropleth.eachLayer((layer) => {
           const name = layer.feature?.properties?.name;
           const regionFeature = lookup[name];
           if (!regionFeature || !layer.getBounds) return;
-          const center = layer.getBounds().getCenter();
-          const labelHtml = isPovertyMh
-            ? `<span>${name}<br/><b>${regionFeature.headcount}%</b></span>`
-            : `<span><b>${Math.round(regionFeature.headcount)}%</b></span>`;
+
+          if (!isPovertyMh && zoom <= 5 && TINY_UTS.has(name)) return;
+
+          const point = !isPovertyMh ? STATE_LABEL_POINTS[name] : null;
+          const center = point
+            ? L.latLng(point[0], point[1])
+            : layer.getBounds().getCenter();
+
+          const displayName = !isPovertyMh
+            ? zoom <= 5
+              ? STATE_SHORT_NAMES[name] || name
+              : name
+            : name;
+
+          const pctText =
+            zoom <= 4 || (isPovertyMh && zoom === 6)
+              ? `${Math.round(regionFeature.headcount)}%`
+              : `${regionFeature.headcount}%`;
+
+          const labelHtml = `<span>${displayName}<br/><b>${pctText}</b></span>`;
+          const compactClass =
+            (!isPovertyMh && zoom <= 4) || (isPovertyMh && zoom === 6)
+              ? 'compact'
+              : '';
 
           L.marker(center, {
             interactive: false,
             icon: L.divIcon({
-              className: 'poverty-pct-label',
+              className: `poverty-pct-label ${compactClass}`,
               html: labelHtml,
               iconSize: [0, 0],
             }),
@@ -398,12 +526,12 @@ export default function MapView({
     onSelectFeature,
   ]);
 
-  // Render Major Cities (zoom-aware, distinct from thematic pins)
+  // Render Major Cities (zoom-aware, distinct from thematic pins; hidden on Poverty heatmap)
   useEffect(() => {
     const layer = citiesLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
-    if (!showCities || quizMode) return;
+    if (!showCities || quizMode || isPovertyChoropleth) return;
 
     const scopedCities = MAJOR_CITIES.filter((c) =>
       scope === 'maharashtra' ? c.scope === 'maharashtra' : c.scope === 'india'
@@ -434,7 +562,7 @@ export default function MapView({
         zIndexOffset: -200,
       }).addTo(layer);
     });
-  }, [showCities, scope, zoom, quizMode]);
+  }, [showCities, scope, zoom, quizMode, isPovertyChoropleth]);
 
   // Adjust view when scope changes or Recenter is tapped
   useEffect(() => {
