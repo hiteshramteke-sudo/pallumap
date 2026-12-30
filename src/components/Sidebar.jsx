@@ -13,7 +13,13 @@ import { BASE_MAPS, CATEGORIES } from '../data/categories';
 import { LIVE_LAYERS } from '../services/overpass';
 import CategoryIcon from './CategoryIcon';
 
-const GROUPS = ['Water & Energy', 'Minerals', 'Ecology', 'Infrastructure & Relief'];
+const GROUPS = [
+  'Water & Energy',
+  'Economy & Trade',
+  'Minerals',
+  'Ecology',
+  'Infrastructure & Relief',
+];
 const BASEMAP_SWATCHES = {
   clean_atlas: 'linear-gradient(135deg, #f8fafc, #cbd5e1)',
   terrain: 'linear-gradient(135deg, #d9e6c3, #a3b18a)',

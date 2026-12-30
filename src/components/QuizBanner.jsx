@@ -15,7 +15,7 @@ export default function QuizBanner({
         <span>
           Blind Map Quiz • Score: {score}/{attempts}
         </span>
-        <strong>Locate: {target.name}</strong>
+        <strong>Locate: {target.quizLabel || target.name}</strong>
       </div>
 
       {feedback && (

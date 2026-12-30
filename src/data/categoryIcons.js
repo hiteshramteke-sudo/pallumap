@@ -78,6 +78,22 @@ export const CATEGORY_SVG_PATHS = {
     <polygon points="12,3 22,20 2,20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
     <polygon points="12,3 15.5,9 13.5,10.5 12,9 10.5,10.5 8.5,9" fill="currentColor"/>
   `,
+  // Poverty (MPI): bar chart / deprivation indicator
+  poverty: `
+    <rect x="4" y="13" width="3.5" height="7" rx="1" fill="currentColor"/>
+    <rect x="10.25" y="9" width="3.5" height="11" rx="1" fill="currentColor"/>
+    <rect x="16.5" y="4" width="3.5" height="16" rx="1" fill="currentColor"/>
+  `,
+  // Imports: inward arrow into tray
+  imports: `
+    <path d="M12 3v11m0 0l-4-4m4 4l4-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  `,
+  // Exports: outward arrow from tray
+  exports: `
+    <path d="M12 14V3m0 0L8 7m4-4l4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  `,
   // Live OSM layers
   osm_dams: `
     <path d="M4 5h4l2 10H4V5z" fill="currentColor" opacity="0.9"/>

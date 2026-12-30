@@ -16,6 +16,11 @@ import {
 } from 'lucide-react';
 import { CATEGORIES, CATEGORY_MAP } from './data/categories';
 import { MAP_FEATURES } from './data/mapData';
+import {
+  INDIA_POVERTY_FEATURES,
+  MH_POVERTY_FEATURES,
+  POVERTY_LEGEND,
+} from './data/povertyData';
 import { fetchOverpassFeatures } from './services/overpass';
 import MapView from './components/MapView';
 import Sidebar from './components/Sidebar';
@@ -107,29 +112,42 @@ export default function App() {
     leafletMapRef.current = map;
   }, []);
 
+  const scopedPovertyFeatures = useMemo(() => {
+    if (scope === 'maharashtra') return MH_POVERTY_FEATURES;
+    if (scope === 'world') return MAP_FEATURES.filter((f) => f.category === 'poverty' && f.scope === 'world');
+    return INDIA_POVERTY_FEATURES;
+  }, [scope]);
+
   const categoryCounts = useMemo(() => {
     const q = search.trim().toLowerCase();
     const counts = {};
+    const matchesQuery = (f) =>
+      !q ||
+      `${f.name} ${f.stateOrCountry} ${f.subInfo || ''} ${f.examFacts || ''}`
+        .toLowerCase()
+        .includes(q);
+
     MAP_FEATURES.forEach((f) => {
+      if (f.category === 'poverty') return;
       if (!matchesScope(f, scope)) return;
-      if (
-        q &&
-        !`${f.name} ${f.stateOrCountry} ${f.subInfo || ''} ${f.examFacts || ''}`
-          .toLowerCase()
-          .includes(q)
-      ) {
-        return;
-      }
+      if (!matchesQuery(f)) return;
       counts[f.category] = (counts[f.category] || 0) + 1;
     });
+
+    counts.poverty = scopedPovertyFeatures.filter(matchesQuery).length;
     return counts;
-  }, [scope, search]);
+  }, [scope, search, scopedPovertyFeatures]);
 
   const filteredCurated = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return MAP_FEATURES.filter((f) => {
-      if (!matchesScope(f, scope)) return false;
-      if (f.category !== selectedCategory) return false;
+    const pool =
+      selectedCategory === 'poverty'
+        ? scopedPovertyFeatures
+        : MAP_FEATURES.filter(
+            (f) => matchesScope(f, scope) && f.category === selectedCategory
+          );
+
+    return pool.filter((f) => {
       if (
         q &&
         !`${f.name} ${f.stateOrCountry} ${f.subInfo || ''} ${f.examFacts || ''}`
@@ -140,14 +158,17 @@ export default function App() {
       }
       return true;
     });
-  }, [scope, selectedCategory, search]);
+  }, [scope, selectedCategory, search, scopedPovertyFeatures]);
 
   const searchSuggestions = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q || !searchOpen) return [];
-    return MAP_FEATURES.filter((f) =>
-      `${f.name} ${f.stateOrCountry} ${f.subInfo || ''}`.toLowerCase().includes(q)
-    ).slice(0, 6);
+    const combined = [...MAP_FEATURES, ...INDIA_POVERTY_FEATURES, ...MH_POVERTY_FEATURES];
+    return combined
+      .filter((f) =>
+        `${f.name} ${f.stateOrCountry} ${f.subInfo || ''}`.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
   }, [search, searchOpen]);
 
   const displayedFeatures = useMemo(() => {
@@ -173,12 +194,15 @@ export default function App() {
     (nextScope) => {
       setScope(nextScope);
       setSelectedFeature(null);
+      if (selectedCategory === 'poverty') return;
       const hasInCurrent = MAP_FEATURES.some(
         (f) => matchesScope(f, nextScope) && f.category === selectedCategory
       );
       if (!hasInCurrent) {
-        const firstAvailable = CATEGORIES.find((c) =>
-          MAP_FEATURES.some((f) => matchesScope(f, nextScope) && f.category === c.id)
+        const firstAvailable = CATEGORIES.find(
+          (c) =>
+            c.id === 'poverty' ||
+            MAP_FEATURES.some((f) => matchesScope(f, nextScope) && f.category === c.id)
         );
         if (firstAvailable) setSelectedCategory(firstAvailable.id);
       }
@@ -496,6 +520,7 @@ export default function App() {
 
         <MapView
           features={displayedFeatures}
+          selectedCategory={selectedCategory}
           baseMapId={baseMapId}
           scope={scope}
           recenterSignal={recenterSignal}
@@ -543,6 +568,28 @@ export default function App() {
             <button onClick={() => setSearch('')}>Clear</button>
           </div>
         )}
+
+        {/* Compact Poverty Choropleth Legend */}
+        {!quizMode &&
+          !selectedFeature &&
+          !hideChrome &&
+          selectedCategory === 'poverty' &&
+          scope !== 'world' && (
+            <div className="poverty-legend" aria-label="Multidimensional Poverty Index scale">
+              <span className="poverty-legend-title">MPI %</span>
+              <div className="poverty-legend-items">
+                {POVERTY_LEGEND.map((item) => (
+                  <span key={item.label} className="poverty-legend-item" title={item.title}>
+                    <span
+                      className="poverty-swatch"
+                      style={{ background: item.color }}
+                    />
+                    <span>{item.label}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
         {/* Floating Recenter button (compact, tucked above bottom dock) */}
         {!quizMode && !selectedFeature && !hideChrome && (

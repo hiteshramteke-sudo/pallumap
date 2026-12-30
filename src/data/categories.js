@@ -125,6 +125,30 @@ export const CATEGORIES = [
     badge: 'MTN',
     overpassQuery: 'node["natural"="peak"]',
   },
+  {
+    id: 'poverty',
+    label: 'Poverty (MPI)',
+    group: 'Economy & Trade',
+    color: '#e11d48',
+    bg: '#ffe4e6',
+    badge: 'MPI',
+  },
+  {
+    id: 'imports',
+    label: 'Imports',
+    group: 'Economy & Trade',
+    color: '#7c3aed',
+    bg: '#ede9fe',
+    badge: 'IMP',
+  },
+  {
+    id: 'exports',
+    label: 'Exports',
+    group: 'Economy & Trade',
+    color: '#059669',
+    bg: '#d1fae5',
+    badge: 'EXP',
+  },
 ];
 
 export const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));

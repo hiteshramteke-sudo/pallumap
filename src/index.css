@@ -1287,6 +1287,94 @@ object {
   text-shadow: 0 0 3px #0f172a, 0 0 4px #0f172a;
 }
 
+/* ==================== POVERTY CHOROPLETH LABELS & LEGEND ==================== */
+.poverty-pct-label {
+  pointer-events: none;
+}
+
+.poverty-pct-label span {
+  display: inline-block;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #0f172a;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px rgba(255, 255, 255, 0.95),
+    0 0 4px rgba(255, 255, 255, 0.95),
+    0 1px 2px rgba(255, 255, 255, 0.9);
+}
+
+.poverty-pct-label b {
+  font-weight: 800;
+  font-size: 9.5px;
+}
+
+.app-shell.theme-dark .poverty-pct-label span {
+  color: #f8fafc;
+  text-shadow:
+    0 0 3px rgba(15, 23, 42, 0.95),
+    0 0 5px rgba(15, 23, 42, 0.95);
+}
+
+.poverty-legend {
+  position: absolute;
+  left: 12px;
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  z-index: 910;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: var(--shadow-sm);
+  max-width: calc(100vw - 68px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.poverty-legend::-webkit-scrollbar {
+  display: none;
+}
+
+.poverty-legend-title {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.poverty-legend-items {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.poverty-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.poverty-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
 .app-shell.theme-dark .city-name {
   color: #e2e8f0;
   text-shadow: 0 0 3px #0f172a, 0 0 5px #0f172a;
@@ -1396,6 +1484,7 @@ object {
 .app-shell.theme-dark .floating-icon-pill,
 .app-shell.theme-dark .floating-pill-btn,
 .app-shell.theme-dark .recenter-fab,
+.app-shell.theme-dark .poverty-legend,
 .app-shell.theme-dark .mobile-bottom-dock,
 .app-shell.theme-dark .dock-dropup-menu,
 .app-shell.theme-dark .detail-card,
@@ -1496,6 +1585,11 @@ object {
   .recenter-fab {
     bottom: 24px;
     right: 16px;
+  }
+
+  .poverty-legend {
+    left: 56px;
+    bottom: 24px;
   }
 
   .active-filter-pill {
