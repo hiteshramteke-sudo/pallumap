@@ -437,6 +437,90 @@ object {
   cursor: not-allowed;
 }
 
+.dock-dropup-wrap {
+  position: relative;
+  display: flex;
+}
+
+.dock-dropup-wrap > .dock-item {
+  width: 100%;
+}
+
+.dock-scope-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dock-caret {
+  opacity: 0.65;
+  transition: transform 0.18s ease;
+}
+
+.dock-caret.open {
+  transform: rotate(180deg);
+}
+
+.dock-dropup-menu {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  min-width: 184px;
+  padding: 5px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 960;
+  animation: dropupIn 0.18s var(--spring);
+}
+
+@keyframes dropupIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.dock-dropup-item {
+  min-height: 38px;
+  padding: 7px 11px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.dock-dropup-item:active {
+  background: #f1f5f9;
+}
+
+.dock-dropup-item.active {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
 .recenter-fab {
   position: absolute;
   right: 12px;
@@ -1313,6 +1397,7 @@ object {
 .app-shell.theme-dark .floating-pill-btn,
 .app-shell.theme-dark .recenter-fab,
 .app-shell.theme-dark .mobile-bottom-dock,
+.app-shell.theme-dark .dock-dropup-menu,
 .app-shell.theme-dark .detail-card,
 .app-shell.theme-dark .search-results {
   background: rgba(15, 23, 42, 0.88);
@@ -1342,10 +1427,15 @@ object {
 }
 
 .app-shell.theme-dark .view-card.active,
-.app-shell.theme-dark .basemap-card.active {
+.app-shell.theme-dark .basemap-card.active,
+.app-shell.theme-dark .dock-dropup-item.active {
   background: var(--accent-soft);
   border-color: #3b82f6;
   color: #93c5fd;
+}
+
+.app-shell.theme-dark .dock-dropup-item {
+  color: #f8fafc;
 }
 
 .app-shell.theme-dark .overlay-pill.active {

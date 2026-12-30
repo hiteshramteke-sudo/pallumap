@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   ChevronDown,
+  ChevronUp,
   Compass,
   Crosshair,
   Eye,
@@ -39,7 +41,12 @@ function matchesScope(feature, scope) {
   return feature.scope === scope;
 }
 
-const SCOPE_ORDER = ['india', 'maharashtra', 'world', 'all'];
+const SCOPE_OPTIONS = [
+  { id: 'india', short: 'India', label: 'India' },
+  { id: 'maharashtra', short: 'MH', label: 'Maharashtra (MPSC)' },
+  { id: 'world', short: 'World', label: 'World' },
+  { id: 'all', short: 'All', label: 'All Regions' },
+];
 const SCOPE_LABELS = {
   india: 'India',
   maharashtra: 'MH',
@@ -50,6 +57,7 @@ const SCOPE_LABELS = {
 export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('views');
+  const [scopeMenuOpen, setScopeMenuOpen] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -84,9 +92,10 @@ export default function App() {
       selectedFeature,
       searchOpen,
       drawerOpen,
+      scopeMenuOpen,
       quizMode,
     };
-  }, [selectedFeature, searchOpen, drawerOpen, quizMode]);
+  }, [selectedFeature, searchOpen, drawerOpen, scopeMenuOpen, quizMode]);
 
   useEffect(() => {
     if (searchOpen && searchInputRef.current) {
@@ -149,6 +158,7 @@ export default function App() {
   const openDrawer = useCallback((tab) => {
     setHudHidden(false);
     setSearchOpen(false);
+    setScopeMenuOpen(false);
     setDrawerTab(tab);
     setDrawerOpen(true);
   }, []);
@@ -181,9 +191,14 @@ export default function App() {
       selectedFeature: activeFeature,
       searchOpen: isSearchOpen,
       drawerOpen: isDrawerOpen,
+      scopeMenuOpen: isScopeMenuOpen,
       quizMode: isQuiz,
     } = mapClickStateRef.current;
 
+    if (isScopeMenuOpen) {
+      setScopeMenuOpen(false);
+      return;
+    }
     if (isSearchOpen) {
       setSearchOpen(false);
       return;
@@ -205,12 +220,8 @@ export default function App() {
     setSelectedFeature(feature);
     setSearch('');
     setSearchOpen(false);
+    setScopeMenuOpen(false);
     setHudHidden(false);
-  };
-
-  const cycleScope = () => {
-    const idx = SCOPE_ORDER.indexOf(scope);
-    handleScopeChange(SCOPE_ORDER[(idx + 1) % SCOPE_ORDER.length]);
   };
 
   const handleFetchLiveOsm = async (layerConfig) => {
@@ -243,6 +254,7 @@ export default function App() {
     setSelectedFeature(null);
     setDrawerOpen(false);
     setSearchOpen(false);
+    setScopeMenuOpen(false);
     setHudHidden(false);
     setQuizMode(true);
     setQuizScore(0);
@@ -260,6 +272,7 @@ export default function App() {
   const handleSelectFeature = useCallback(
     (feature) => {
       setSearchOpen(false);
+      setScopeMenuOpen(false);
       setHudHidden(false);
       if (!quizMode) {
         setSelectedFeature(feature);
@@ -325,7 +338,8 @@ export default function App() {
 
   const activeCategory = CATEGORY_MAP[selectedCategory] || CATEGORIES[0];
   const isFiltered = Boolean(search.trim());
-  const hideChrome = hudHidden && !quizMode && !selectedFeature && !drawerOpen && !searchOpen;
+  const hideChrome =
+    hudHidden && !quizMode && !selectedFeature && !drawerOpen && !searchOpen && !scopeMenuOpen;
 
   return (
     <div className={`app-shell ${baseMapId === 'dark' ? 'theme-dark' : ''}`}>
@@ -446,7 +460,10 @@ export default function App() {
               <div className="hud-right-actions">
                 <button
                   className="floating-icon-pill"
-                  onClick={() => setSearchOpen(true)}
+                  onClick={() => {
+                    setScopeMenuOpen(false);
+                    setSearchOpen(true);
+                  }}
                   title="Search places"
                   aria-label="Search places"
                 >
@@ -569,10 +586,51 @@ export default function App() {
               <span>Views</span>
             </button>
 
-            <button className="dock-item" onClick={cycleScope}>
-              <Compass size={18} />
-              <span>{SCOPE_LABELS[scope]}</span>
-            </button>
+            <div className="dock-dropup-wrap">
+              {scopeMenuOpen && (
+                <div className="dock-dropup-menu" role="menu" aria-label="Select region view">
+                  {SCOPE_OPTIONS.map((opt) => {
+                    const active = scope === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        className={`dock-dropup-item ${active ? 'active' : ''}`}
+                        onClick={() => {
+                          handleScopeChange(opt.id);
+                          setScopeMenuOpen(false);
+                        }}
+                      >
+                        <span>{opt.label}</span>
+                        {active && <Check size={14} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <button
+                className={`dock-item ${scopeMenuOpen ? 'active' : ''}`}
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setSearchOpen(false);
+                  setScopeMenuOpen((o) => !o);
+                }}
+                aria-haspopup="menu"
+                aria-expanded={scopeMenuOpen}
+              >
+                <span className="dock-scope-icon">
+                  <Compass size={18} />
+                  <ChevronUp
+                    size={11}
+                    className={`dock-caret ${scopeMenuOpen ? 'open' : ''}`}
+                  />
+                </span>
+                <span>{SCOPE_LABELS[scope]}</span>
+              </button>
+            </div>
 
             <button
               className={`dock-item ${drawerOpen && drawerTab === 'map' ? 'active' : ''}`}
