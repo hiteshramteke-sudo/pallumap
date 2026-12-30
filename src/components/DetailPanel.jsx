@@ -3,7 +3,6 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Compass,
   ExternalLink,
   MapPin,
   X,
@@ -28,7 +27,7 @@ export default function DetailPanel({
   const cat = CATEGORY_MAP[feature.category];
   const color = feature.color || cat?.color || '#2563eb';
   const categoryLabel =
-    cat?.label || (feature.isLiveOsm ? 'Live OpenStreetMap Feature' : feature.category);
+    cat?.label || (feature.isLiveOsm ? 'Live OSM Feature' : feature.category);
 
   const handleTouchStart = (e) => {
     const t = e.touches[0];
@@ -55,16 +54,16 @@ export default function DetailPanel({
   };
 
   const handleTouchEnd = () => {
-    if (dragY > 65) {
+    if (dragY > 60) {
       setDragY(0);
       setDragX(0);
       touchStartRef.current = null;
       onClose();
       return;
     }
-    if (dragX < -32 && onNext) {
+    if (dragX < -30 && onNext) {
       onNext();
-    } else if (dragX > 32 && onPrev) {
+    } else if (dragX > 30 && onPrev) {
       onPrev();
     }
     setDragY(0);
@@ -91,34 +90,34 @@ export default function DetailPanel({
       <div className="detail-handle" />
 
       <div className="detail-header">
-        <div>
+        <div className="detail-title-wrap">
           <span className="cat-badge-pill" style={{ background: color }}>
-            <CategoryIcon categoryId={feature.category} size={13} />
+            <CategoryIcon categoryId={feature.category} size={11} />
             <span>{categoryLabel}</span>
           </span>
           <h2 className="detail-title">{feature.name}</h2>
         </div>
-        <button className="icon-btn" onClick={onClose} title="Close details">
-          <X size={18} />
+        <button
+          className="compact-icon-btn"
+          onClick={onClose}
+          title="Close details"
+          aria-label="Close details"
+        >
+          <X size={16} />
         </button>
       </div>
 
-      <div className="detail-meta">
-        <div className="detail-meta-row">
-          <MapPin size={14} className="muted-icon" />
-          <span>{feature.stateOrCountry}</span>
-        </div>
-        {feature.subInfo && (
-          <div className="detail-meta-row">
-            <Compass size={14} className="muted-icon" />
-            <span>{feature.subInfo}</span>
-          </div>
-        )}
+      <div className="detail-meta-inline">
+        <MapPin size={13} className="muted-icon" />
+        <span>
+          {feature.stateOrCountry}
+          {feature.subInfo ? ` • ${feature.subInfo}` : ''}
+        </span>
       </div>
 
       {feature.examFacts && (
         <div className="detail-facts">
-          <div className="detail-facts-label">Exam Key Fact</div>
+          <div className="detail-facts-label">Key Fact</div>
           <div>{feature.examFacts}</div>
         </div>
       )}
@@ -130,9 +129,9 @@ export default function DetailPanel({
             target="_blank"
             rel="noreferrer"
           >
-            <BookOpen size={14} />
+            <BookOpen size={13} />
             Wikipedia
-            <ExternalLink size={12} />
+            <ExternalLink size={11} />
           </a>
         )}
         <a
@@ -143,9 +142,9 @@ export default function DetailPanel({
           target="_blank"
           rel="noreferrer"
         >
-          <MapPin size={14} />
+          <MapPin size={13} />
           OpenStreetMap
-          <ExternalLink size={12} />
+          <ExternalLink size={11} />
         </a>
       </div>
 
@@ -157,11 +156,11 @@ export default function DetailPanel({
             title="Previous place"
             aria-label="Previous place"
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={15} />
             <span>Prev</span>
           </button>
           <span className="carousel-counter">
-            {currentIndex + 1} / {totalCount} • Swipe card
+            {currentIndex + 1} / {totalCount}
           </span>
           <button
             className="carousel-btn"
@@ -170,7 +169,7 @@ export default function DetailPanel({
             aria-label="Next place"
           >
             <span>Next</span>
-            <ChevronRight size={16} />
+            <ChevronRight size={15} />
           </button>
         </div>
       )}

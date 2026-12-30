@@ -28,7 +28,6 @@ export default function MapView({
   scope,
   recenterSignal,
   showStates,
-  showDistricts,
   showRivers,
   showCities,
   showLabels,
@@ -102,7 +101,7 @@ export default function MapView({
       style: {
         color: '#6366f1',
         weight: 1.0,
-        opacity: 0.52,
+        opacity: 0.55,
         dashArray: '3, 3',
         fillColor: '#6366f1',
         fillOpacity: 0.015,
@@ -116,7 +115,7 @@ export default function MapView({
           });
         }
       },
-    });
+    }).addTo(map);
     const districtLabelsLayer = L.layerGroup();
     const riversLayer = L.geoJSON(indiaRivers, {
       style: {
@@ -178,6 +177,7 @@ export default function MapView({
     if (outerLayerRef.current) {
       const isClean = baseMapId === 'clean_atlas';
       const isDark = baseMapId === 'dark';
+      const isSatellite = baseMapId === 'satellite';
       outerLayerRef.current.setStyle({
         color: isDark ? '#94a3b8' : '#334155',
         fillColor: isDark ? '#0f172a' : '#f8fafc',
@@ -186,6 +186,20 @@ export default function MapView({
       outerLayerRef.current.bringToFront();
       if (statesLayerRef.current && map.hasLayer(statesLayerRef.current)) {
         statesLayerRef.current.bringToFront();
+      }
+      if (districtsLayerRef.current) {
+        if (!map.hasLayer(districtsLayerRef.current)) {
+          districtsLayerRef.current.addTo(map);
+        }
+        districtsLayerRef.current.setStyle({
+          color: isDark || isSatellite ? '#a5b4fc' : '#6366f1',
+          weight: isSatellite ? 1.2 : 1.0,
+          opacity: isDark || isSatellite ? 0.7 : 0.55,
+          dashArray: '3, 3',
+          fillColor: '#6366f1',
+          fillOpacity: 0.015,
+        });
+        districtsLayerRef.current.bringToFront();
       }
       if (riversLayerRef.current && map.hasLayer(riversLayerRef.current)) {
         riversLayerRef.current.bringToFront();
@@ -216,41 +230,36 @@ export default function MapView({
     }
   }, [showRivers]);
 
-  // Toggle Maharashtra District Borders & zoom-aware District Names
+  // Always show Maharashtra District Borders & zoom-aware District Names
   useEffect(() => {
     const map = mapRef.current;
     const districtsLayer = districtsLayerRef.current;
     const labelsLayer = districtLabelsLayerRef.current;
     if (!map || !districtsLayer || !labelsLayer) return;
 
-    if (showDistricts) {
-      if (!map.hasLayer(districtsLayer)) districtsLayer.addTo(map);
-      labelsLayer.clearLayers();
+    if (!map.hasLayer(districtsLayer)) districtsLayer.addTo(map);
+    labelsLayer.clearLayers();
 
-      // Show district name watermarks only when zoomed in (zoom >= 7) & not in Quiz Mode
-      if (!quizMode && zoom >= 7) {
-        districtsLayer.eachLayer((layer) => {
-          const name = layer.feature?.properties?.name;
-          if (!name || !layer.getBounds) return;
-          const center = layer.getBounds().getCenter();
-          L.marker(center, {
-            interactive: false,
-            icon: L.divIcon({
-              className: 'district-name-label',
-              html: `<span>${name}</span>`,
-              iconSize: [0, 0],
-            }),
-          }).addTo(labelsLayer);
-        });
-        if (!map.hasLayer(labelsLayer)) labelsLayer.addTo(map);
-      } else if (map.hasLayer(labelsLayer)) {
-        map.removeLayer(labelsLayer);
-      }
-    } else {
-      if (map.hasLayer(districtsLayer)) map.removeLayer(districtsLayer);
-      if (map.hasLayer(labelsLayer)) map.removeLayer(labelsLayer);
+    // Show district name watermarks only when zoomed in (zoom >= 7) & not in Quiz Mode
+    if (!quizMode && zoom >= 7) {
+      districtsLayer.eachLayer((layer) => {
+        const name = layer.feature?.properties?.name;
+        if (!name || !layer.getBounds) return;
+        const center = layer.getBounds().getCenter();
+        L.marker(center, {
+          interactive: false,
+          icon: L.divIcon({
+            className: 'district-name-label',
+            html: `<span>${name}</span>`,
+            iconSize: [0, 0],
+          }),
+        }).addTo(labelsLayer);
+      });
+      if (!map.hasLayer(labelsLayer)) labelsLayer.addTo(map);
+    } else if (map.hasLayer(labelsLayer)) {
+      map.removeLayer(labelsLayer);
     }
-  }, [showDistricts, zoom, quizMode]);
+  }, [zoom, quizMode]);
 
   // Render Major Cities (zoom-aware, distinct from thematic pins)
   useEffect(() => {

@@ -1,14 +1,18 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
   Compass,
   Crosshair,
+  Eye,
   GraduationCap,
+  Layers,
+  LayoutGrid,
   MapPin,
   Search,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { CATEGORIES, CATEGORY_MAP, PRESETS } from './data/categories';
+import { CATEGORIES, CATEGORY_MAP } from './data/categories';
 import { MAP_FEATURES } from './data/mapData';
 import { fetchOverpassFeatures } from './services/overpass';
 import MapView from './components/MapView';
@@ -38,27 +42,24 @@ function matchesScope(feature, scope) {
 const SCOPE_ORDER = ['india', 'maharashtra', 'world', 'all'];
 const SCOPE_LABELS = {
   india: 'India',
-  maharashtra: 'MH (MPSC)',
+  maharashtra: 'MH',
   world: 'World',
   all: 'All',
 };
 
 export default function App() {
-  const [drawerOpen, setDrawerOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
-  );
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState('views');
+  const [hudHidden, setHudHidden] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
   const [scope, setScope] = useState('india');
   const [recenterSignal, setRecenterSignal] = useState(0);
   const [showStates, setShowStates] = useState(true);
-  const [showDistricts, setShowDistricts] = useState(true);
   const [showRivers, setShowRivers] = useState(true);
   const [showCities, setShowCities] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
-  const [selectedCategories, setSelectedCategories] = useState(() =>
-    CATEGORIES.map((c) => c.id)
-  );
+  const [selectedCategory, setSelectedCategory] = useState(CATEGORIES[0].id);
   const [baseMapId, setBaseMapId] = useState('clean_atlas');
   const [selectedFeature, setSelectedFeature] = useState(null);
 
@@ -67,6 +68,7 @@ export default function App() {
   const [loadingLiveId, setLoadingLiveId] = useState(null);
   const [liveError, setLiveError] = useState('');
   const leafletMapRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   // Quiz mode state
   const [quizMode, setQuizMode] = useState(false);
@@ -74,6 +76,23 @@ export default function App() {
   const [quizScore, setQuizScore] = useState(0);
   const [quizAttempts, setQuizAttempts] = useState(0);
   const [quizFeedback, setQuizFeedback] = useState(null);
+
+  // Keep latest UI flags in a ref so MapView's click listener stays stable
+  const mapClickStateRef = useRef({});
+  useEffect(() => {
+    mapClickStateRef.current = {
+      selectedFeature,
+      searchOpen,
+      drawerOpen,
+      quizMode,
+    };
+  }, [selectedFeature, searchOpen, drawerOpen, quizMode]);
+
+  useEffect(() => {
+    if (searchOpen && searchInputRef.current) {
+      searchInputRef.current.focus();
+    }
+  }, [searchOpen]);
 
   const handleMapReady = useCallback((map) => {
     leafletMapRef.current = map;
@@ -101,7 +120,7 @@ export default function App() {
     const q = search.trim().toLowerCase();
     return MAP_FEATURES.filter((f) => {
       if (!matchesScope(f, scope)) return false;
-      if (!selectedCategories.includes(f.category)) return false;
+      if (f.category !== selectedCategory) return false;
       if (
         q &&
         !`${f.name} ${f.stateOrCountry} ${f.subInfo || ''} ${f.examFacts || ''}`
@@ -112,55 +131,86 @@ export default function App() {
       }
       return true;
     });
-  }, [scope, selectedCategories, search]);
+  }, [scope, selectedCategory, search]);
 
   const searchSuggestions = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q || !searchFocused) return [];
+    if (!q || !searchOpen) return [];
     return MAP_FEATURES.filter((f) =>
       `${f.name} ${f.stateOrCountry} ${f.subInfo || ''}`.toLowerCase().includes(q)
     ).slice(0, 6);
-  }, [search, searchFocused]);
+  }, [search, searchOpen]);
 
   const displayedFeatures = useMemo(() => {
     if (quizMode) return filteredCurated;
     return [...filteredCurated, ...liveFeatures];
   }, [filteredCurated, liveFeatures, quizMode]);
 
-  const handleToggleCategory = (catId) => {
-    setSelectedCategories((prev) =>
-      prev.includes(catId) ? prev.filter((id) => id !== catId) : [...prev, catId]
-    );
-  };
+  const openDrawer = useCallback((tab) => {
+    setHudHidden(false);
+    setSearchOpen(false);
+    setDrawerTab(tab);
+    setDrawerOpen(true);
+  }, []);
 
-  const isAllSelected = selectedCategories.length === CATEGORIES.length;
-
-  const isPresetActive = (cats) =>
-    cats.length === selectedCategories.length &&
-    cats.every((c) => selectedCategories.includes(c));
-
-  const handleClearSelection = useCallback(() => {
+  const handleSelectCategory = useCallback((catId) => {
+    setSelectedCategory(catId);
     setSelectedFeature(null);
-    setSearchFocused(false);
+    setDrawerOpen(false);
+  }, []);
+
+  const handleScopeChange = useCallback(
+    (nextScope) => {
+      setScope(nextScope);
+      setSelectedFeature(null);
+      const hasInCurrent = MAP_FEATURES.some(
+        (f) => matchesScope(f, nextScope) && f.category === selectedCategory
+      );
+      if (!hasInCurrent) {
+        const firstAvailable = CATEGORIES.find((c) =>
+          MAP_FEATURES.some((f) => matchesScope(f, nextScope) && f.category === c.id)
+        );
+        if (firstAvailable) setSelectedCategory(firstAvailable.id);
+      }
+    },
+    [selectedCategory]
+  );
+
+  const handleMapClick = useCallback(() => {
+    const {
+      selectedFeature: activeFeature,
+      searchOpen: isSearchOpen,
+      drawerOpen: isDrawerOpen,
+      quizMode: isQuiz,
+    } = mapClickStateRef.current;
+
+    if (isSearchOpen) {
+      setSearchOpen(false);
+      return;
+    }
+    if (activeFeature) {
+      setSelectedFeature(null);
+      return;
+    }
+    if (!isQuiz && !isDrawerOpen) {
+      setHudHidden((h) => !h);
+    }
   }, []);
 
   const handleSelectSuggestion = (feature) => {
     if (!matchesScope(feature, scope)) {
       setScope(feature.scope === 'maharashtra' ? 'maharashtra' : feature.scope);
     }
-    if (!selectedCategories.includes(feature.category)) {
-      setSelectedCategories((prev) => [...prev, feature.category]);
-    }
+    setSelectedCategory(feature.category);
     setSelectedFeature(feature);
     setSearch('');
-    setSearchFocused(false);
+    setSearchOpen(false);
+    setHudHidden(false);
   };
 
   const cycleScope = () => {
-    setScope((curr) => {
-      const idx = SCOPE_ORDER.indexOf(curr);
-      return SCOPE_ORDER[(idx + 1) % SCOPE_ORDER.length];
-    });
+    const idx = SCOPE_ORDER.indexOf(scope);
+    handleScopeChange(SCOPE_ORDER[(idx + 1) % SCOPE_ORDER.length]);
   };
 
   const handleFetchLiveOsm = async (layerConfig) => {
@@ -192,7 +242,8 @@ export default function App() {
     if (filteredCurated.length === 0) return;
     setSelectedFeature(null);
     setDrawerOpen(false);
-    setSearchFocused(false);
+    setSearchOpen(false);
+    setHudHidden(false);
     setQuizMode(true);
     setQuizScore(0);
     setQuizAttempts(0);
@@ -208,7 +259,8 @@ export default function App() {
 
   const handleSelectFeature = useCallback(
     (feature) => {
-      setSearchFocused(false);
+      setSearchOpen(false);
+      setHudHidden(false);
       if (!quizMode) {
         setSelectedFeature(feature);
         return;
@@ -265,29 +317,35 @@ export default function App() {
 
   const handleResetFilters = () => {
     setSearch('');
-    setSelectedCategories(CATEGORIES.map((c) => c.id));
+    const firstAvailable = CATEGORIES.find((c) =>
+      MAP_FEATURES.some((f) => matchesScope(f, scope) && f.category === c.id)
+    );
+    setSelectedCategory(firstAvailable ? firstAvailable.id : CATEGORIES[0].id);
   };
 
-  const isFiltered = !isAllSelected || Boolean(search.trim());
+  const activeCategory = CATEGORY_MAP[selectedCategory] || CATEGORIES[0];
+  const isFiltered = Boolean(search.trim());
+  const hideChrome = hudHidden && !quizMode && !selectedFeature && !drawerOpen && !searchOpen;
 
   return (
     <div className={`app-shell ${baseMapId === 'dark' ? 'theme-dark' : ''}`}>
       <Sidebar
         open={drawerOpen}
+        activeTab={drawerTab}
+        onTabChange={setDrawerTab}
         onClose={() => setDrawerOpen(false)}
         scope={scope}
-        onScopeChange={setScope}
+        onScopeChange={handleScopeChange}
         showStates={showStates}
         onToggleStates={() => setShowStates((s) => !s)}
-        showDistricts={showDistricts}
-        onToggleDistricts={() => setShowDistricts((d) => !d)}
         showRivers={showRivers}
         onToggleRivers={() => setShowRivers((r) => !r)}
         showCities={showCities}
         onToggleCities={() => setShowCities((c) => !c)}
-        selectedCategories={selectedCategories}
-        onToggleCategory={handleToggleCategory}
-        onSetCategories={setSelectedCategories}
+        showLabels={showLabels}
+        onToggleLabels={() => setShowLabels((l) => !l)}
+        selectedCategory={selectedCategory}
+        onSelectCategory={handleSelectCategory}
         categoryCounts={categoryCounts}
         baseMapId={baseMapId}
         onBaseMapChange={setBaseMapId}
@@ -299,7 +357,7 @@ export default function App() {
       />
 
       <main className="map-stage">
-        <div className="top-hud">
+        <div className={`top-hud ${hideChrome ? 'hud-hidden' : ''}`}>
           {quizMode ? (
             <QuizBanner
               target={quizTarget}
@@ -310,169 +368,112 @@ export default function App() {
               onSkip={handleQuizSkip}
               onExit={exitQuiz}
             />
-          ) : (
-            <>
-              <div className="hud-row">
-                {/* Desktop-only Layers trigger (Mobile uses bottom dock) */}
-                <button
-                  className="floating-pill-btn desktop-only"
-                  onClick={() => setDrawerOpen((o) => !o)}
-                  title="Open filters & map layers"
-                >
-                  <SlidersHorizontal size={16} />
-                  <span>Layers</span>
-                  <span className="hud-badge">{displayedFeatures.length}</span>
-                </button>
-
-                {/* Full-width mobile search bar with instant dropdown */}
-                <div className="search-wrap">
-                  <div className="hud-search-pill">
-                    <Search size={18} color="#64748b" />
-                    <input
-                      type="text"
-                      placeholder="Search dams, manganese, parks, peaks..."
-                      value={search}
-                      onFocus={() => setSearchFocused(true)}
-                      onChange={(e) => {
-                        setSearch(e.target.value);
-                        setSearchFocused(true);
-                      }}
-                    />
-                    {search && (
-                      <button
-                        className="icon-btn"
-                        onClick={() => {
-                          setSearch('');
-                          setSearchFocused(false);
-                        }}
-                        title="Clear search"
-                      >
-                        <X size={16} />
-                      </button>
-                    )}
-                  </div>
-
-                  {searchSuggestions.length > 0 && (
-                    <div className="search-results">
-                      {searchSuggestions.map((item) => {
-                        const cat = CATEGORY_MAP[item.category];
-                        return (
-                          <button
-                            key={item.id}
-                            className="search-result-item"
-                            onClick={() => handleSelectSuggestion(item)}
-                          >
-                            <span
-                              className="cat-icon-badge"
-                              style={{ background: cat?.color || '#2563eb' }}
-                            >
-                              <CategoryIcon categoryId={item.category} size={14} />
-                            </span>
-                            <span className="search-result-text">
-                              <strong>{item.name}</strong>
-                              <span>{item.stateOrCountry}</span>
-                            </span>
-                            <MapPin size={15} color="#94a3b8" />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+          ) : searchOpen ? (
+            <div className="hud-row">
+              <div className="search-wrap">
+                <div className="hud-search-pill">
+                  <Search size={16} color="#64748b" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    placeholder="Search dams, minerals, parks, peaks..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                  <button
+                    className="compact-icon-btn"
+                    onClick={() => {
+                      if (search) {
+                        setSearch('');
+                      } else {
+                        setSearchOpen(false);
+                      }
+                    }}
+                    title={search ? 'Clear search' : 'Close search'}
+                    aria-label={search ? 'Clear search' : 'Close search'}
+                  >
+                    <X size={16} />
+                  </button>
                 </div>
 
-                {/* Desktop-only Quiz trigger (Mobile uses bottom dock) */}
+                {searchSuggestions.length > 0 && (
+                  <div className="search-results">
+                    {searchSuggestions.map((item) => {
+                      const cat = CATEGORY_MAP[item.category];
+                      return (
+                        <button
+                          key={item.id}
+                          className="search-result-item"
+                          onClick={() => handleSelectSuggestion(item)}
+                        >
+                          <span
+                            className="cat-icon-badge"
+                            style={{ background: cat?.color || '#2563eb' }}
+                          >
+                            <CategoryIcon categoryId={item.category} size={13} />
+                          </span>
+                          <span className="search-result-text">
+                            <strong>{item.name}</strong>
+                            <span>{item.stateOrCountry}</span>
+                          </span>
+                          <MapPin size={14} color="#94a3b8" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="hud-row hud-row-minimal">
+              {/* Single compact active-view pill */}
+              <button
+                className="active-view-pill"
+                onClick={() => openDrawer('views')}
+                title="Switch active map view"
+              >
+                <span
+                  className="active-view-dot"
+                  style={{ background: activeCategory.color }}
+                >
+                  <CategoryIcon categoryId={activeCategory.id} size={12} />
+                </span>
+                <span className="active-view-label">{activeCategory.label}</span>
+                <span className="hud-badge">{displayedFeatures.length}</span>
+                <ChevronDown size={14} className="muted-icon" />
+              </button>
+
+              <div className="hud-right-actions">
+                <button
+                  className="floating-icon-pill"
+                  onClick={() => setSearchOpen(true)}
+                  title="Search places"
+                  aria-label="Search places"
+                >
+                  <Search size={17} />
+                </button>
+
+                {/* Desktop-only Map Settings & Quiz triggers (Mobile uses thumb dock) */}
+                <button
+                  className="floating-pill-btn desktop-only"
+                  onClick={() => openDrawer('map')}
+                  title="Map style & overlays"
+                >
+                  <SlidersHorizontal size={15} />
+                  <span>Map</span>
+                </button>
+
                 <button
                   className="floating-pill-btn quiz-btn-trigger desktop-only"
                   onClick={startQuiz}
                   disabled={filteredCurated.length === 0}
                   title="Blind Map Quiz"
                 >
-                  <GraduationCap size={16} />
+                  <GraduationCap size={15} />
                   <span>Quiz</span>
                 </button>
               </div>
-
-              {/* Horizontally scrollable quick-filter chips */}
-              <div className="quick-strip">
-                <button
-                  className={`quick-chip ${scope === 'maharashtra' ? 'active' : ''}`}
-                  onClick={() =>
-                    setScope((s) => (s === 'maharashtra' ? 'india' : 'maharashtra'))
-                  }
-                >
-                  <span
-                    className="quick-chip-dot"
-                    style={{ background: '#ea580c' }}
-                  />
-                  <span>Maharashtra (MPSC)</span>
-                </button>
-                <button
-                  className={`quick-chip ${showStates ? 'active' : ''}`}
-                  onClick={() => setShowStates((s) => !s)}
-                >
-                  States
-                </button>
-                <button
-                  className={`quick-chip ${showDistricts ? 'active' : ''}`}
-                  onClick={() => setShowDistricts((d) => !d)}
-                >
-                  Districts
-                </button>
-                <button
-                  className={`quick-chip ${showRivers ? 'active' : ''}`}
-                  onClick={() => setShowRivers((r) => !r)}
-                >
-                  Rivers
-                </button>
-                <button
-                  className={`quick-chip ${showCities ? 'active' : ''}`}
-                  onClick={() => setShowCities((c) => !c)}
-                >
-                  Cities
-                </button>
-                <button
-                  className={`quick-chip ${showLabels ? 'active' : ''}`}
-                  onClick={() => setShowLabels((l) => !l)}
-                >
-                  Labels
-                </button>
-                <button
-                  className={`quick-chip ${isAllSelected ? 'active' : ''}`}
-                  onClick={() => setSelectedCategories(CATEGORIES.map((c) => c.id))}
-                >
-                  All ({MAP_FEATURES.filter((f) => matchesScope(f, scope)).length})
-                </button>
-
-                {PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    className={`quick-chip ${isPresetActive(p.categories) ? 'active' : ''}`}
-                    onClick={() => setSelectedCategories(p.categories)}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-
-                {CATEGORIES.slice(0, 4).map((cat) => {
-                  const singleActive =
-                    selectedCategories.length === 1 && selectedCategories[0] === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      className={`quick-chip ${singleActive ? 'active' : ''}`}
-                      onClick={() => setSelectedCategories([cat.id])}
-                    >
-                      <span
-                        className="quick-chip-dot"
-                        style={{ background: cat.color }}
-                      />
-                      <CategoryIcon categoryId={cat.id} size={13} />
-                      <span>{cat.label.split(' ')[0]}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
+            </div>
           )}
         </div>
 
@@ -482,13 +483,12 @@ export default function App() {
           scope={scope}
           recenterSignal={recenterSignal}
           showStates={showStates}
-          showDistricts={showDistricts}
           showRivers={showRivers}
           showCities={showCities}
           showLabels={showLabels}
           selectedFeature={selectedFeature}
           onSelectFeature={handleSelectFeature}
-          onClearSelection={handleClearSelection}
+          onClearSelection={handleMapClick}
           quizMode={quizMode}
           onMapReady={handleMapReady}
         />
@@ -507,51 +507,83 @@ export default function App() {
         {/* Smart Empty-State Card */}
         {!quizMode && displayedFeatures.length === 0 && (
           <div className="empty-state-card">
-            <strong>No places match your current filters</strong>
+            <strong>No places match your current filter</strong>
             <span>
-              Try resetting categories or switching region from {SCOPE_LABELS[scope]}.
+              Try resetting search or switching region from {SCOPE_LABELS[scope]}.
             </span>
             <button className="empty-reset-btn" onClick={handleResetFilters}>
-              Reset Filters
+              Reset Filter
             </button>
           </div>
         )}
 
-        {/* Subtle Active Filter Status Pill */}
+        {/* Active Search Pill */}
         {!quizMode && !selectedFeature && isFiltered && displayedFeatures.length > 0 && (
           <div className="active-filter-pill">
             <span>
-              {SCOPE_LABELS[scope]} • {displayedFeatures.length} places
+              &ldquo;{search.trim()}&rdquo; • {displayedFeatures.length}
             </span>
-            <button onClick={handleResetFilters}>Reset</button>
+            <button onClick={() => setSearch('')}>Clear</button>
           </div>
         )}
 
-        {/* Mobile-First Thumb-Zone Bottom Dock (hidden on desktop and while detail card is open) */}
+        {/* Floating Recenter button (compact, tucked above bottom dock) */}
+        {!quizMode && !selectedFeature && !hideChrome && (
+          <button
+            className="recenter-fab"
+            onClick={() => setRecenterSignal((n) => n + 1)}
+            title="Recenter map"
+            aria-label="Recenter map"
+          >
+            <Crosshair size={17} />
+          </button>
+        )}
+
+        {/* Subtle restore pill when user taps map for full-screen mode */}
+        {hideChrome && (
+          <button
+            className="fullscreen-restore-pill"
+            onClick={() => setHudHidden(false)}
+            aria-label="Show map controls"
+          >
+            <Eye size={14} />
+            <span>Controls</span>
+          </button>
+        )}
+
+        {/* Slim Mobile Thumb-Zone Bottom Dock */}
         {!quizMode && !selectedFeature && (
-          <nav className="mobile-bottom-dock" aria-label="Primary map controls">
+          <nav
+            className={`mobile-bottom-dock ${hideChrome ? 'dock-hidden' : ''}`}
+            aria-label="Primary map controls"
+          >
             <button
-              className={`dock-item ${drawerOpen ? 'active' : ''}`}
-              onClick={() => setDrawerOpen((o) => !o)}
+              className={`dock-item ${drawerOpen && drawerTab === 'views' ? 'active' : ''}`}
+              onClick={() =>
+                drawerOpen && drawerTab === 'views'
+                  ? setDrawerOpen(false)
+                  : openDrawer('views')
+              }
             >
-              <span className="dock-icon-wrap">
-                <SlidersHorizontal size={20} />
-                <span className="dock-badge">{displayedFeatures.length}</span>
-              </span>
-              <span>Layers</span>
+              <LayoutGrid size={18} />
+              <span>Views</span>
             </button>
 
             <button className="dock-item" onClick={cycleScope}>
-              <Compass size={20} />
+              <Compass size={18} />
               <span>{SCOPE_LABELS[scope]}</span>
             </button>
 
             <button
-              className="dock-item"
-              onClick={() => setRecenterSignal((n) => n + 1)}
+              className={`dock-item ${drawerOpen && drawerTab === 'map' ? 'active' : ''}`}
+              onClick={() =>
+                drawerOpen && drawerTab === 'map'
+                  ? setDrawerOpen(false)
+                  : openDrawer('map')
+              }
             >
-              <Crosshair size={20} />
-              <span>Recenter</span>
+              <Layers size={18} />
+              <span>Map</span>
             </button>
 
             <button
@@ -559,7 +591,7 @@ export default function App() {
               onClick={startQuiz}
               disabled={filteredCurated.length === 0}
             >
-              <GraduationCap size={20} />
+              <GraduationCap size={18} />
               <span>Quiz</span>
             </button>
           </nav>

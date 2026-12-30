@@ -1,5 +1,14 @@
 import { useRef, useState } from 'react';
-import { Compass, Globe, Layers, X, Radio, Trash2 } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Globe,
+  Layers,
+  LayoutGrid,
+  Radio,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { BASE_MAPS, CATEGORIES } from '../data/categories';
 import { LIVE_LAYERS } from '../services/overpass';
 import CategoryIcon from './CategoryIcon';
@@ -13,22 +22,30 @@ const BASEMAP_SWATCHES = {
   osm: 'linear-gradient(135deg, #fef08a, #93c5fd)',
 };
 
+const SCOPES = [
+  { id: 'india', label: 'India' },
+  { id: 'maharashtra', label: 'MH' },
+  { id: 'world', label: 'World' },
+  { id: 'all', label: 'All' },
+];
+
 export default function Sidebar({
   open,
+  activeTab,
+  onTabChange,
   onClose,
   scope,
   onScopeChange,
   showStates,
   onToggleStates,
-  showDistricts,
-  onToggleDistricts,
   showRivers,
   onToggleRivers,
   showCities,
   onToggleCities,
-  selectedCategories,
-  onToggleCategory,
-  onSetCategories,
+  showLabels,
+  onToggleLabels,
+  selectedCategory,
+  onSelectCategory,
   categoryCounts,
   baseMapId,
   onBaseMapChange,
@@ -39,6 +56,7 @@ export default function Sidebar({
   liveError,
 }) {
   const [sheetDragY, setSheetDragY] = useState(0);
+  const [osmOpen, setOsmOpen] = useState(false);
   const startYRef = useRef(null);
 
   const onHeaderTouchStart = (e) => {
@@ -50,7 +68,7 @@ export default function Sidebar({
     if (dy > 0) setSheetDragY(Math.min(dy, 240));
   };
   const onHeaderTouchEnd = () => {
-    if (sheetDragY > 75) {
+    if (sheetDragY > 70) {
       setSheetDragY(0);
       startYRef.current = null;
       onClose();
@@ -83,229 +101,238 @@ export default function Sidebar({
         >
           <div className="sheet-handle" />
           <div className="sidebar-header">
-            <div className="brand">
-              <div className="brand-icon">
-                <Compass size={19} />
-              </div>
-              <div>
-                <h1>PalluMap</h1>
-                <p>Competitive Studies & GK Atlas</p>
-              </div>
+            <div className="sheet-tabs" role="tablist" aria-label="Sheet sections">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'views'}
+                className={`sheet-tab ${activeTab === 'views' ? 'active' : ''}`}
+                onClick={() => onTabChange('views')}
+              >
+                <LayoutGrid size={14} />
+                <span>Views</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'map'}
+                className={`sheet-tab ${activeTab === 'map' ? 'active' : ''}`}
+                onClick={() => onTabChange('map')}
+              >
+                <Layers size={14} />
+                <span>Map</span>
+              </button>
             </div>
-            <button className="icon-btn" onClick={onClose} title="Close filters">
-              <X size={18} />
+            <button
+              className="compact-icon-btn"
+              onClick={onClose}
+              title="Close"
+              aria-label="Close panel"
+            >
+              <X size={17} />
             </button>
           </div>
         </div>
 
         <div className="sidebar-scroll">
-          {/* Scope */}
-          <div>
-            <div className="section-title">
-              <span>Region Scope</span>
-              <Globe size={13} />
-            </div>
-            <div className="segmented segmented-2x2">
-              {[
-                { id: 'all', label: 'All' },
-                { id: 'india', label: 'India' },
-                { id: 'maharashtra', label: 'Maharashtra (MPSC)' },
-                { id: 'world', label: 'World' },
-              ].map((s) => (
-                <button
-                  key={s.id}
-                  className={scope === s.id ? 'active' : ''}
-                  onClick={() => onScopeChange(s.id)}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          {activeTab === 'views' ? (
+            <>
+              {/* Compact 1-line Region switcher */}
+              <div className="segmented segmented-4">
+                {SCOPES.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={scope === s.id ? 'active' : ''}
+                    onClick={() => onScopeChange(s.id)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
 
-          {/* Base Map Grid */}
-          <div>
-            <div className="section-title">
-              <span>Map Style</span>
-              <Layers size={13} />
-            </div>
-            <div className="basemap-grid">
-              {BASE_MAPS.map((b) => (
-                <button
-                  key={b.id}
-                  className={`basemap-card ${baseMapId === b.id ? 'active' : ''}`}
-                  onClick={() => onBaseMapChange(b.id)}
-                >
-                  <span
-                    className="basemap-swatch"
-                    style={{ background: BASEMAP_SWATCHES[b.id] || '#e2e8f0' }}
-                  />
-                  <span>{b.label.split(' (')[0]}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Geographic Overlays */}
-          <div>
-            <div className="section-title">
-              <span>Boundaries, Rivers & Cities</span>
-            </div>
-            <div className="filter-list">
-              <label className={`filter-item ${showStates ? 'checked' : ''}`}>
-                <span className="filter-left">
-                  <input
-                    type="checkbox"
-                    checked={showStates}
-                    onChange={onToggleStates}
-                  />
-                  <span
-                    className="quick-chip-dot"
-                    style={{ background: '#b45309', width: 12, height: 12 }}
-                  />
-                  <span>India State & UT Boundaries</span>
-                </span>
-              </label>
-              <label className={`filter-item ${showDistricts ? 'checked' : ''}`}>
-                <span className="filter-left">
-                  <input
-                    type="checkbox"
-                    checked={showDistricts}
-                    onChange={onToggleDistricts}
-                  />
-                  <span
-                    className="quick-chip-dot"
-                    style={{ background: '#6366f1', width: 12, height: 12 }}
-                  />
-                  <span>Maharashtra Districts & Names</span>
-                </span>
-              </label>
-              <label className={`filter-item ${showRivers ? 'checked' : ''}`}>
-                <span className="filter-left">
-                  <input
-                    type="checkbox"
-                    checked={showRivers}
-                    onChange={onToggleRivers}
-                  />
-                  <span
-                    className="quick-chip-dot"
-                    style={{ background: '#0284c7', width: 12, height: 12 }}
-                  />
-                  <span>Major Rivers</span>
-                </span>
-              </label>
-              <label className={`filter-item ${showCities ? 'checked' : ''}`}>
-                <span className="filter-left">
-                  <input
-                    type="checkbox"
-                    checked={showCities}
-                    onChange={onToggleCities}
-                  />
-                  <span
-                    className="quick-chip-dot"
-                    style={{ background: '#0f172a', width: 12, height: 12 }}
-                  />
-                  <span>Major Cities</span>
-                </span>
-              </label>
-            </div>
-          </div>
-
-          {/* Thematic Layers */}
-          <div>
-            <div className="section-title">
-              <span>Thematic Layers</span>
-              <span style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  className="link-btn"
-                  onClick={() => onSetCategories(CATEGORIES.map((c) => c.id))}
-                >
-                  All
-                </button>
-                <button className="link-btn" onClick={() => onSetCategories([])}>
-                  None
-                </button>
-              </span>
-            </div>
-
-            {GROUPS.map((group) => {
-              const items = CATEGORIES.filter((c) => c.group === group);
-              return (
-                <div key={group} className="group-block">
-                  <div className="group-label">{group}</div>
-                  <div className="filter-list">
-                    {items.map((cat) => {
-                      const checked = selectedCategories.includes(cat.id);
-                      return (
-                        <label
-                          key={cat.id}
-                          className={`filter-item ${checked ? 'checked' : ''}`}
-                        >
-                          <span className="filter-left">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => onToggleCategory(cat.id)}
-                            />
+              {/* Single-active 2-column Views grid */}
+              {GROUPS.map((group) => {
+                const items = CATEGORIES.filter((c) => c.group === group);
+                return (
+                  <div key={group} className="group-block">
+                    <div className="group-label">{group}</div>
+                    <div className="view-grid" role="radiogroup" aria-label={group}>
+                      {items.map((cat) => {
+                        const active = selectedCategory === cat.id;
+                        const count = categoryCounts[cat.id] || 0;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            className={`view-card ${active ? 'active' : ''} ${
+                              count === 0 ? 'empty' : ''
+                            }`}
+                            onClick={() => onSelectCategory(cat.id)}
+                          >
                             <span
                               className="cat-icon-badge"
                               style={{ background: cat.color }}
-                              title={cat.label}
                             >
-                              <CategoryIcon categoryId={cat.id} size={14} />
+                              <CategoryIcon categoryId={cat.id} size={13} />
                             </span>
-                            <span>{cat.label}</span>
-                          </span>
-                          <span className="count-pill">{categoryCounts[cat.id] || 0}</span>
-                        </label>
-                      );
-                    })}
+                            <span className="view-card-text">
+                              <span className="view-card-name">{cat.label}</span>
+                            </span>
+                            <span className="count-pill">{count}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
+                );
+              })}
+            </>
+          ) : (
+            <>
+              {/* Region Scope */}
+              <div>
+                <div className="section-title">
+                  <span>Region</span>
+                  <Globe size={12} />
                 </div>
-              );
-            })}
-          </div>
-
-          {/* Live OpenStreetMap Overpass API */}
-          <div>
-            <div className="section-title">
-              <span>Live Public OSM Data</span>
-              <Radio size={13} />
-            </div>
-            <div className="live-osm-box">
-              <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.4 }}>
-                Zoom into any area and fetch live public features from OpenStreetMap:
+                <div className="segmented segmented-4">
+                  {SCOPES.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className={scope === s.id ? 'active' : ''}
+                      onClick={() => onScopeChange(s.id)}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-              {LIVE_LAYERS.map((layer) => (
+
+              {/* Map Style */}
+              <div>
+                <div className="section-title">
+                  <span>Map Style</span>
+                  <Layers size={12} />
+                </div>
+                <div className="basemap-grid">
+                  {BASE_MAPS.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      className={`basemap-card ${baseMapId === b.id ? 'active' : ''}`}
+                      onClick={() => onBaseMapChange(b.id)}
+                    >
+                      <span
+                        className="basemap-swatch"
+                        style={{ background: BASEMAP_SWATCHES[b.id] || '#e2e8f0' }}
+                      />
+                      <span>{b.label.split(' (')[0]}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Map Overlays (Compact 2x2 toggles — Districts always ON) */}
+              <div>
+                <div className="section-title">
+                  <span>Overlays</span>
+                </div>
+                <div className="overlay-grid">
+                  <button
+                    type="button"
+                    className={`overlay-pill ${showStates ? 'active' : ''}`}
+                    onClick={onToggleStates}
+                  >
+                    <span className="quick-chip-dot" style={{ background: '#b45309' }} />
+                    <span>States</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`overlay-pill ${showRivers ? 'active' : ''}`}
+                    onClick={onToggleRivers}
+                  >
+                    <span className="quick-chip-dot" style={{ background: '#0284c7' }} />
+                    <span>Rivers</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`overlay-pill ${showCities ? 'active' : ''}`}
+                    onClick={onToggleCities}
+                  >
+                    <span className="quick-chip-dot" style={{ background: '#0f172a' }} />
+                    <span>Cities</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`overlay-pill ${showLabels ? 'active' : ''}`}
+                    onClick={onToggleLabels}
+                  >
+                    <span className="quick-chip-dot" style={{ background: '#2563eb' }} />
+                    <span>Labels</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Collapsible Advanced Live OSM Data (closed by default) */}
+              <div className="collapsible-block">
                 <button
-                  key={layer.id}
-                  className="live-osm-btn"
-                  disabled={loadingLiveId === layer.id}
-                  onClick={() => onFetchLiveOsm(layer)}
+                  type="button"
+                  className="collapsible-trigger"
+                  onClick={() => setOsmOpen((o) => !o)}
+                  aria-expanded={osmOpen}
                 >
-                  <span>
-                    {loadingLiveId === layer.id ? 'Fetching...' : `+ ${layer.label}`}
+                  <span className="collapsible-title">
+                    <Radio size={13} />
+                    <span>Live OpenStreetMap Data</span>
+                    {liveCount > 0 && <span className="hud-badge">{liveCount}</span>}
                   </span>
-                  <span className="cat-icon-badge" style={{ background: layer.color }}>
-                    <CategoryIcon categoryId={layer.id} size={14} />
-                  </span>
+                  {osmOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </button>
-              ))}
-              {liveCount > 0 && (
-                <button
-                  className="live-osm-btn"
-                  style={{ color: '#dc2626', borderColor: '#fecaca' }}
-                  onClick={onClearLiveOsm}
-                >
-                  <span>Clear {liveCount} Live OSM Markers</span>
-                  <Trash2 size={14} />
-                </button>
-              )}
-              {liveError && (
-                <div style={{ fontSize: '12px', color: '#dc2626' }}>{liveError}</div>
-              )}
-            </div>
-          </div>
+
+                {osmOpen && (
+                  <div className="live-osm-box">
+                    {LIVE_LAYERS.map((layer) => (
+                      <button
+                        key={layer.id}
+                        type="button"
+                        className="live-osm-btn"
+                        disabled={loadingLiveId === layer.id}
+                        onClick={() => onFetchLiveOsm(layer)}
+                      >
+                        <span>
+                          {loadingLiveId === layer.id ? 'Fetching...' : `+ ${layer.label}`}
+                        </span>
+                        <span
+                          className="cat-icon-badge"
+                          style={{ background: layer.color }}
+                        >
+                          <CategoryIcon categoryId={layer.id} size={13} />
+                        </span>
+                      </button>
+                    ))}
+                    {liveCount > 0 && (
+                      <button
+                        type="button"
+                        className="live-osm-btn"
+                        style={{ color: '#dc2626', borderColor: '#fecaca' }}
+                        onClick={onClearLiveOsm}
+                      >
+                        <span>Clear {liveCount} Live Markers</span>
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                    {liveError && (
+                      <div style={{ fontSize: '12px', color: '#dc2626' }}>{liveError}</div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </aside>
     </>
